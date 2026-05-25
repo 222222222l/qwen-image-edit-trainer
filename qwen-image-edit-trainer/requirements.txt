@@ -1,0 +1,30 @@
+# Install torch and torchvision matching your CUDA environment first.
+# For Qwen-Image-Edit-Plus, prefer the latest diffusers from GitHub when needed.
+safetensors
+diffusers>=0.36.0
+transformers==4.52.4
+pyyaml
+oyaml
+tensorboardX
+einops
+accelerate
+pydantic==2.11.7
+omegaconf
+tqdm
+huggingface_hub
+opencv-python
+matplotlib==3.10.1
+peft
+tabulate
+psutil
+optimum-quanto
+bitsandbytes
+packaging
+sentencepiece
+datasets
+prodigyopt
+blake3
+pillow
+python-dotenv
+typing-extensions
+ImageHash

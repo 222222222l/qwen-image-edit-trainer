@@ -1,0 +1,118 @@
+trainer: QwenImageEdit
+
+model:
+  pretrained_model_name_or_path: /path/to/Qwen-Image-Edit-2511
+  quantize: false
+  lora:
+    r: 32
+    lora_alpha: 16
+    target_modules: [to_k, to_q, to_v, to_out.0]
+    init_lora_weights: gaussian
+    pretrained_weight: null
+    adapter_name: qwen_image_edit_lora
+
+data:
+  class_path: qflux.data.dataset.ImageDataset
+  init_args:
+    dataset_path: /path/to/dataset_root_or_csv
+    caption_dropout_rate: 0.0
+    prompt_image_dropout_rate: 0.0
+    use_edit_mask: false
+    selected_control_indexes: [1]
+    processor:
+      class_path: qflux.data.preprocess.ImageProcessor
+      init_args:
+        process_type: center_crop
+        resize_mode: bilinear
+        target_size: [1024, 1024]
+        controls_size:
+          - [1024, 1024]
+  batch_size: 1
+  num_workers: 2
+  shuffle: true
+
+logging:
+  output_dir: ./output/qwen_image_edit
+  report_to: tensorboard
+  tracker_project_name: qwen_image_edit_train
+  tags: [qwen, image-edit, lora]
+  notes: "Minimal standalone Qwen Image Edit config"
+
+validation:
+  enabled: false
+  epochs: 1
+  max_samples: 1
+  seed: 42
+  samples:
+    - prompt: "Describe the expected edit result here"
+      images:
+        - /path/to/control_or_source_image.png
+      controls_size:
+        - [1024, 1024]
+      height: 1024
+      width: 1024
+      negative_prompt: ""
+      guidance_scale: null
+      true_cfg_scale: 1.0
+      num_inference_steps: 20
+
+optimizer:
+  class_path: torch.optim.AdamW
+  init_args:
+    lr: 0.0001
+    betas: [0.9, 0.999]
+    weight_decay: 0.01
+
+lr_scheduler:
+  scheduler_type: cosine
+  warmup_steps: 100
+  num_cycles: 0.5
+  power: 1.0
+
+loss:
+  mask_loss: false
+  forground_weight: 1.0
+  background_weight: 1.0
+
+train:
+  num_epochs: 10
+  max_train_steps: null
+  gradient_accumulation_steps: 1
+  mixed_precision: bf16
+  gradient_checkpointing: true
+  checkpointing_steps: null
+  checkpointing_epochs: 1
+  save_last_checkpoint: true
+  max_grad_norm: 1.0
+  low_memory: false
+  checkpoints_total_limit: 5
+  fit_device:
+    vae: cuda
+    text_encoder: cuda
+
+checkpoint:
+  save_every_n_steps: null
+  save_every_n_epochs: 1
+  save_last: true
+  total_limit: 5
+
+resume:
+  enabled: true
+  mode: latest
+  path: null
+
+cache:
+  use_cache: false
+  cache_dir: ./output/qwen_image_edit/cache
+  devices:
+    vae: cuda
+    text_encoder: cuda
+  prompt_empty_drop_keys:
+    - prompt_embeds
+    - pooled_prompt_embeds
+
+predict:
+  devices:
+    vae: cuda
+    text_encoder: cuda
+    dit: cuda
