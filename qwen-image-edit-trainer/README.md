@@ -1,42 +1,12 @@
 # Qwen Image Edit Trainer
 
-一个从当前仓库中拆分出的独立子项目，只保留 `QwenImageEdit` 和 `QwenImageEditPlus` 两条训练管线，方便在其他服务器上直接拷贝、安装和复用。
-
-## 项目结构
-
-```text
-qwen-image-edit-trainer/
-├── configs/
-│   ├── qwen_image_edit_minimal.yaml
-│   └── qwen_image_edit_plus_minimal.yaml
-├── scripts/
-│   └── train.sh
-├── src/qflux/
-│   ├── data/
-│   ├── losses/
-│   ├── models/
-│   ├── scheduler/
-│   ├── trainer/
-│   ├── utils/
-│   └── main.py
-├── pyproject.toml
-├── requirements.txt
-└── README.md
-```
-
+一个精简化的基于diffusers pipeline的训练器。
 ## 保留内容
 
 - `QwenImageEdit` 单控制图训练
 - `QwenImageEditPlus` 多控制图训练
 - LoRA 训练、cache、resume、validation 基础能力
 - 最小启动脚本和两份最基础配置文件
-
-## 不再保留的内容
-
-- Flux 相关训练器
-- DreamOmni2 相关训练器
-- 原仓库里较复杂的动态配置生成脚本
-- 与 Qwen image/edit 无关的示例和测试入口
 
 ## 环境安装
 
@@ -195,3 +165,6 @@ pip install -e .
 ```
 
 然后修改 `configs/*.yaml` 中的模型路径、数据路径和输出路径即可开始训练。
+
+## 原始代码仓库
+https://github.com/yourusername/qwen-image-finetune
