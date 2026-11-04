@@ -1,170 +1,47 @@
-# Qwen Image Edit Trainer
+# Qwen Image Edit Trainer · 训练说明
 
-一个精简化的基于diffusers pipeline的训练器。
-## 保留内容
+[中文](README.md) · [English](README.en.md)
 
-- `QwenImageEdit` 单控制图训练
-- `QwenImageEditPlus` 多控制图训练
-- LoRA 训练、cache、resume、validation 基础能力
-- 最小启动脚本和两份最基础配置文件
+此目录包含 `qflux` 包、两份最小配置及 Accelerate 启动脚本，支持单/多控制图 LoRA 训练。基于源码入口整理的使用说明不等于重新完成真实模型训练。
 
-## 环境安装
+## 环境
 
-### 1. 创建 Python 环境
+Python ≥3.12。在本目录创建虚拟环境，先安装匹配 CUDA 的 `torch` 与 `torchvision`，再执行：
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python -m pip install -e .
 ```
 
-### 2. 安装匹配 CUDA 的 PyTorch
+依赖包含 Diffusers ≥0.36.0、Transformers 4.52.4、Accelerate 与 PEFT；这是声明依赖，不是所有组合均已测试。`scripts/train.sh` 默认 BF16 和 SDPA；FlashAttention 为可选路径，须单独核对兼容性。
 
-按你的服务器 CUDA 版本安装 `torch` 和 `torchvision`。下面只是示例，实际请按官方说明替换 CUDA 版本：
+## 数据与配置
+
+单控制图可使用 `training_images/`、`control_images/`、`captions/` 或支持的 CSV。多控制图使用同名配对：目标图和文本位于 `output/`，参考图位于 `input1/`、`input2/` 等。
+
+编辑 `configs/qwen_image_edit_minimal.yaml` 或 `configs/qwen_image_edit_plus_minimal.yaml`，设置 `model.pretrained_model_name_or_path`、`data.init_args.dataset_path`、`logging.output_dir` 与 `cache.cache_dir`。多参考任务还需设置 `selected_control_indexes`。数据划分必须隔离原图、近重复与同一内容家族，避免配对泄漏。
+
+## 启动
+
+以下命令均在本目录运行：
 
 ```bash
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+# 单卡
+GPU_IDS=0 bash scripts/train.sh configs/qwen_image_edit_plus_minimal.yaml
+# 三卡
+GPU_IDS=0,1,2 NUM_PROCESSES=3 bash scripts/train.sh configs/qwen_image_edit_plus_minimal.yaml
+# 只预缓存
+GPU_IDS=0 bash scripts/train.sh configs/qwen_image_edit_plus_minimal.yaml --cache
+# 已有匹配缓存
+GPU_IDS=0 bash scripts/train.sh configs/qwen_image_edit_plus_minimal.yaml --fit-no-cache
+# 恢复指定训练状态
+GPU_IDS=0 bash scripts/train.sh configs/qwen_image_edit_plus_minimal.yaml --resume /path/to/checkpoint-last
 ```
 
-### 3. 安装项目依赖
+先确认少量样本的读取、条件对应、有限损失、参数梯度和保存/恢复，再扩大训练。`validation.enabled: false` 只适合最初的执行检查，不能替代固定留出集验证。
 
-```bash
-pip install -r requirements.txt
-pip install -e .
-```
+## 证据与许可
 
-### 4. 可选安装
+记录代码和依赖修订、权重哈希、样本清单、global/micro batch、累积步数、峰值显存与每步时间。比较原生底模、正确参考、错误参考以及 LoRA 关闭条件，分别检查编辑完成度和非目标区域保持。仓库未建立统一质量基准或硬件最低需求。
 
-- `Qwen-Image-Edit-Plus` 若需要最新支持，建议直接安装最新 `diffusers`：
-
-```bash
-pip install --upgrade "git+https://github.com/huggingface/diffusers.git"
-```
-
-- 若环境尚未安装 `flash-attn`，建议按服务器 CUDA 和 PyTorch 版本单独安装。
-
-## 数据集格式
-
-### QwenImageEdit
-
-支持常见的单控制图目录结构，例如：
-
-```text
-dataset_root/
-├── training_images/
-├── control_images/
-└── captions/
-```
-
-也支持 CSV 数据集。
-
-### QwenImageEditPlus
-
-推荐使用多控制图目录结构：
-
-```text
-dataset_root/
-├── output/
-│   ├── 000.png
-│   └── 000.txt
-├── input1/
-│   └── 000.png
-├── input2/
-│   └── 000.png
-└── input3/
-    └── 000.png
-```
-
-- `output/*.png` 是目标图
-- `output/*.txt` 是提示词
-- `input1/input2/...` 是控制图
-
-## 最基础配置
-
-### 单控制图
-
-配置文件：`configs/qwen_image_edit_minimal.yaml`
-
-需要至少改这几项：
-
-- `model.pretrained_model_name_or_path`
-- `data.init_args.dataset_path`
-- `logging.output_dir`
-- `cache.cache_dir`
-
-### 多控制图
-
-配置文件：`configs/qwen_image_edit_plus_minimal.yaml`
-
-需要至少改这几项：
-
-- `model.pretrained_model_name_or_path`
-- `data.init_args.dataset_path`
-- `data.init_args.selected_control_indexes`
-- `logging.output_dir`
-- `cache.cache_dir`
-
-## 训练方式
-
-### 1. 单卡训练
-
-```bash
-cd qwen-image-edit-trainer
-GPU_IDS=0 ./scripts/train.sh configs/qwen_image_edit_plus_minimal.yaml
-```
-
-### 2. 多卡训练
-
-```bash
-cd qwen-image-edit-trainer
-GPU_IDS=0,1,2 NUM_PROCESSES=3 ./scripts/train.sh configs/qwen_image_edit_plus_minimal.yaml
-```
-
-### 3. 先做 cache
-
-```bash
-cd qwen-image-edit-trainer
-GPU_IDS=0,1 ./scripts/train.sh configs/qwen_image_edit_plus_minimal.yaml --cache
-```
-
-### 4. 跳过 cache 直接 fit
-
-```bash
-cd qwen-image-edit-trainer
-GPU_IDS=0,1 ./scripts/train.sh configs/qwen_image_edit_plus_minimal.yaml --fit-no-cache
-```
-
-### 5. 指定恢复训练
-
-```bash
-cd qwen-image-edit-trainer
-GPU_IDS=0,1 ./scripts/train.sh configs/qwen_image_edit_plus_minimal.yaml --resume /path/to/checkpoint-last
-```
-
-## 配置建议
-
-- `train.max_train_steps: null` 表示按 `num_epochs` 自动计算总步数
-- `checkpoint.save_every_n_steps: null` 表示关闭按 step 保存
-- `checkpoint.save_every_n_epochs: 1` 表示每个 epoch 保存一次
-- `validation.enabled: false` 是最稳妥的起步配置，先确认训练跑通再打开
-- `logging.report_to: tensorboard` 是最小依赖方案
-
-## 迁移到其他服务器
-
-只需打包下面这个目录即可：
-
-```text
-qwen-image-edit-trainer/
-```
-
-迁移后重新执行：
-
-```bash
-pip install -r requirements.txt
-pip install -e .
-```
-
-然后修改 `configs/*.yaml` 中的模型路径、数据路径和输出路径即可开始训练。
-
-## 原始代码仓库
-https://github.com/yourusername/qwen-image-finetune
+上游来源与许可证尚未完整记录，见[仓库总览](../README.md)。基础模型、数据和依赖各自适用原有条款。
